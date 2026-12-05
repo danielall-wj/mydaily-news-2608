@@ -1,5 +1,9 @@
 # Release Note — mydaily-news-2608
 
+## 2026-12-05
+
+- Discord 일일 브리핑이 가끔 `Embed size exceeds maximum size of 6000`으로 실패하던 문제를 고쳤습니다. Discord는 한 메시지 안 embed 글자 수 합계를 6,000자로 제한하는데(기사 링크 URL 포함), 기존에는 개수(10개)로만 나눴습니다. 이제 개수와 글자 수(5,500자) 둘 다 기준으로 메시지를 나눕니다(`scripts/send-discord-digest.ts`).
+
 ## 2026-10-27
 
 - 저장소를 `frontierall` → `danielall-wj` 계정으로 이전하고 public으로 전환했습니다. 새 주소: https://github.com/danielall-wj/mydaily-news-2608

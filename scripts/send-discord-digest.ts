@@ -24,6 +24,34 @@ const CATEGORY_COLORS: Record<string, number> = {
 // trending embed we now exceed that, so the digest goes out as several messages
 // instead of silently dropping the tail categories.
 const MAX_EMBEDS_PER_MESSAGE = 10;
+// Discord also caps the combined text of all embeds in one message at 6000 characters
+// (title + description, and markdown link URLs count too). Long news URLs pushed some
+// digests over it ("Embed size exceeds maximum size of 6000"), so chunks are also cut by size.
+const MAX_EMBED_CHARS_PER_MESSAGE = 5500;
+
+type Embed = { title?: string; description?: string; color?: number };
+
+function embedChars(e: Embed): number {
+  return (e.title?.length ?? 0) + (e.description?.length ?? 0);
+}
+
+function chunkEmbeds(embeds: Embed[]): Embed[][] {
+  const chunks: Embed[][] = [];
+  let current: Embed[] = [];
+  let size = 0;
+  for (const e of embeds) {
+    const n = embedChars(e);
+    if (current.length > 0 && (current.length >= MAX_EMBEDS_PER_MESSAGE || size + n > MAX_EMBED_CHARS_PER_MESSAGE)) {
+      chunks.push(current);
+      current = [];
+      size = 0;
+    }
+    current.push(e);
+    size += n;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
 
 function truncateTitle(title: string): string {
   return title.length > MAX_TITLE_LENGTH ? `${title.slice(0, MAX_TITLE_LENGTH)}…` : title;
@@ -61,7 +89,7 @@ async function main() {
 
   const trending = extractTrendingKeywords(articles, 8);
 
-  const embeds: Record<string, unknown>[] = [];
+  const embeds: Embed[] = [];
 
   if (trending.length > 0) {
     embeds.push({
@@ -83,8 +111,8 @@ async function main() {
     });
   }
 
-  for (let i = 0; i < embeds.length; i += MAX_EMBEDS_PER_MESSAGE) {
-    const chunk = embeds.slice(i, i + MAX_EMBEDS_PER_MESSAGE);
+  const chunks = chunkEmbeds(embeds);
+  for (const [i, chunk] of chunks.entries()) {
     await sendToDiscord(webhookUrl, {
       // Only the first message carries the heading; the rest continue it.
       content: i === 0 ? `📰 **${today} 오늘의 뉴스 브리핑**` : undefined,
@@ -92,7 +120,7 @@ async function main() {
     });
   }
 
-  console.log(`[send-discord-digest] Sent digest for ${today} with ${embeds.length} embeds.`);
+  console.log(`[send-discord-digest] Sent digest for ${today} with ${embeds.length} embeds in ${chunks.length} messages.`);
 }
 
 main().catch((err) => {
